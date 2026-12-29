@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Архів чатів</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <p id="error" role="alert"></p>
+  <section id="archive">
+    <h1>Архів</h1>
+    <input id="q" type="search" placeholder="Знайти повідомлення або людину">
+    <p id="counts" class="muted"></p>
+    <div id="tabs">
+      <button data-tab="dialogs" class="on">Діалоги</button><button data-tab="deleted">Видалені</button><button data-tab="edited">Правки</button><button data-tab="media">Медіа</button>
+    </div>
+    <button id="back" hidden>Назад до діалогів</button>
+    <div id="list"></div>
+    <button id="more" hidden>Показати ще</button>
+  </section>
+  <section id="profile" hidden>
+    <h1>Профіль</h1>
+    <div class="card"><b id="name"></b><p id="uname" class="muted"></p><p id="status"></p></div>
+    <div class="card"><b>Як підключити</b><ol><li>У @BotFather увімкніть Business Mode (Secretary Mode).</li><li>Відкрийте Налаштування → Автоматизація чатів.</li><li>Додайте бота й виберіть чати.</li></ol></div>
+  </section>
+  <section id="settings" hidden>
+    <h1>Налаштування</h1>
+    <label class="card">Світла тема <input id="light" type="checkbox"></label>
+    <label class="card">Логування <input id="logging" type="checkbox"></label>
+    <label class="card col">ID архівного чату <input id="chat" inputmode="numeric"></label>
+    <label class="card col">Чорний список (ID через кому) <input id="ignored"></label>
+    <button id="save" class="primary" disabled>Зберегти</button>
+    <button id="refresh">Оновити дані</button>
+  </section>
+</main>
+<nav>
+  <button data-page="archive" class="on">Архів</button><button data-page="profile">Профіль</button><button data-page="settings">Налаштування</button>
+</nav>
+<script src="app.js"></script>
+</body>
+</html>
