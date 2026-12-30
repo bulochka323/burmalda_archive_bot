@@ -70,7 +70,7 @@ def diff(old, new):
 
 
 def author(row):
-    return (row["sender_name"] or "?") + (f" (@{row['username']})" if row["username"] else "")
+    return (row["sender_name"] or "?") + (f" (@{row['username']})" if row.get("username") else "")
 
 
 def clock(timestamp):
@@ -79,16 +79,15 @@ def clock(timestamp):
 
 async def send_media(bot: Bot, row):
     kind, chat = row["media_type"], await target(row["owner_id"])
-    sources = [row["file_id"]] if row["file_id"] else []
-    if row["file_path"] and os.path.exists(row["file_path"]):
+    sources = [row["file_id"]] if row.get("file_id") else []
+    if row.get("file_path") and os.path.exists(row["file_path"]):
         sources.append(FSInputFile(row["file_path"]))
     for source in sources:
         try:
             await call(getattr(bot, f"send_{kind}"), chat, source)
             return
         except TelegramAPIError as e:
-            # Bot API не гарантує, що кожен file_id можна надіслати повторно
-            log.warning("Медіа %s/%s недоступне: %s", row["chat_id"], row["message_id"], e)
+            log.warning("Медіа %s/%s недоступне: %s", row.get("chat_id"), row.get("message_id"), e)
     await send_text(bot, row["owner_id"], "⚠️ Вложение недоступно: не закешировано или Bot API не отдал файл.")
 
 
@@ -96,7 +95,7 @@ async def owner_of(bot: Bot, connection_id):
     row = await db.one("SELECT user_id FROM connections WHERE id=?", connection_id)
     if row:
         owner = row[0]
-    else:  # подію підключення могли пропустити
+    else:
         try:
             bc = await bot.get_business_connection(connection_id)
         except TelegramAPIError as e:
@@ -109,7 +108,7 @@ async def owner_of(bot: Bot, connection_id):
 
 
 async def save_connection(bc: BusinessConnection):
-    rights = getattr(bc, "rights", None)  # Bot API 9.0+
+    rights = getattr(bc, "rights", None)
     can_reply = rights.can_reply if rights else getattr(bc, "can_reply", False)
     await db.run("""INSERT INTO connections VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
         can_reply=excluded.can_reply, enabled=excluded.enabled, updated=excluded.updated""",
@@ -135,7 +134,7 @@ async def store(bot: Bot, m: Message, owner):
         try:
             os.makedirs(config.MEDIA_DIR, exist_ok=True)
             path = os.path.join(config.MEDIA_DIR, f"{owner}_{m.chat.id}_{m.message_id}_{kind}")
-            await bot.download(file_id, destination=path)  # хмарний Bot API: до 20 МБ
+            await bot.download(file_id, destination=path)
         except Exception as e:
             log.warning("Кешування не вдалося: %s", e)
             path = None
@@ -157,20 +156,63 @@ async def on_message(m: Message, bot: Bot):
     owner = await owner_of(bot, m.business_connection_id)
     if not owner or not await allowed(owner, m.chat.id):
         return
+
     await store(bot, m, owner)
+
+    u = await db.user(owner)
+
+    # 1) Одразу надсилати всі звичайні медіа власнику
+    kind, file_id = media_of(m)
+    if u and u["save_media"] and kind and file_id:
+        row = {
+            "media_type": kind,
+            "file_id": file_id,
+            "file_path": None,
+            "owner_id": owner,
+            "chat_id": m.chat.id,
+            "message_id": m.message_id,
+            "sender_name": (m.from_user.full_name if m.from_user else None),
+            "username": (m.from_user.username if m.from_user else None),
+            "text": m.caption or "",
+        }
+        await send_text(bot, owner, f"📎 Медиа · От: {author(row)}\n\n{row['text']}")
+        await send_media(bot, row)
+
+    # 2) Обхід одноразових / копія через reply
     reply = m.reply_to_message
     if not (reply and m.from_user and m.from_user.id == owner):
         return
-    kind, _ = media_of(reply)
-    if kind not in ("photo", "video", "voice", "video_note", "document"):
+
+    r_kind, r_file_id = media_of(reply)
+
+    # Спочатку пробуємо витягнути медіа прямо з reply (іноді view-once віддає file_id)
+    if r_kind and r_file_id:
+        row = {
+            "media_type": r_kind,
+            "file_id": r_file_id,
+            "file_path": None,
+            "owner_id": owner,
+            "chat_id": m.chat.id,
+            "message_id": reply.message_id,
+            "sender_name": (reply.from_user.full_name if reply.from_user else None),
+            "username": (reply.from_user.username if reply.from_user else None),
+            "text": reply.caption or reply.text or "",
+        }
+        await send_text(bot, owner, f"💾 Сохранено (через ответ) · От: {author(row)}\n\n{row['text']}")
+        await send_media(bot, row)
         return
-    # Надсилаємо лише копію з архіву. View-once/TTL через reply свідомо не витягуємо.
+
+    # Якщо в reply немає file_id — шукаємо в архіві
     row = await db.get_message(owner, m.chat.id, reply.message_id)
-    if reply.has_protected_content or not row or not row["file_id"]:
-        await send_text(bot, owner, "⚠️ Копии нет в архиве. Защищённые и одноразовые медиа бот не сохраняет.")
+    if row and row["file_id"] and row["media_type"] in ("photo", "video", "voice", "video_note", "document"):
+        await send_text(bot, owner, f"📎 Копия из архива · От: {author(row)}\n\n{row['text']}")
+        await send_media(bot, row)
         return
-    await send_text(bot, owner, f"📎 Копия из архива · От: {author(row)}\n\n{row['text']}")
-    await send_media(bot, row)
+
+    await send_text(
+        bot, owner,
+        "⚠️ Копии нет: защищённые/одноразовые Telegram не отдал, либо фото ещё не было в архиве."
+    )
 
 
 @router.edited_business_message()
