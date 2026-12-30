@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Архив чатов</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <p id="error" role="alert"></p>
+  <section id="archive">
+    <h1>Архив</h1>
+    <input id="q" type="search" placeholder="Найти сообщение или человека">
+    <p id="counts" class="muted"></p>
+    <div id="tabs"><button data-tab="dialogs" class="on">Диалоги</button><button data-tab="deleted">Удалённые</button><button data-tab="edited">Правки</button><button data-tab="media">Медиа</button></div>
+    <button id="back" hidden>К диалогам</button>
+    <div id="list"></div>
+    <button id="more" hidden>Показать ещё</button>
+  </section>
+  <section id="profile" hidden>
+    <h1>Профиль</h1>
+    <div class="card"><b id="name"></b><p id="uname" class="muted"></p><p id="status"></p><p id="quick" class="muted"></p></div>
+    <div class="card"><b>Как подключить</b><ol><li>Откройте настройки Telegram → Автоматизация чатов.</li><li>Добавьте этого бота и выберите чаты.</li><li>Предупредите собеседников об архивировании.</li></ol></div>
+  </section>
+  <section id="settings" hidden>
+    <h1>Настройки</h1>
+    <label class="card">Светлая тема <input id="light" type="checkbox"></label>
+    <label class="card">Логирование <input id="logging" type="checkbox"></label>
+    <label class="card">Уведомления о правках <input id="log_edits" type="checkbox"></label>
+    <label class="card">Сохранять медиа <input id="save_media" type="checkbox"></label>
+    <label class="card col">ID чата архива <input id="chat" inputmode="numeric"></label>
+    <label class="card col">Игнор-лист (ID через запятую) <input id="ignored"></label>
+    <button id="save" class="primary" disabled>Сохранить</button>
+    <button id="refresh">Обновить данные</button>
+  </section>
+  <section id="admin" hidden>
+    <h1>Админ</h1>
+    <p id="astats" class="card"></p>
+    <label class="card col">Рассылка <textarea id="text" rows="3" maxlength="4000"></textarea></label>
+    <button id="send" class="primary">Отправить всем</button>
+    <div id="users"></div>
+  </section>
+</main>
+<nav><button data-page="archive" class="on">Архив</button><button data-page="profile">Профиль</button><button data-page="settings">Настройки</button><button data-page="admin" id="adminTab" hidden>Админ</button></nav>
+<script src="app.js"></script>
+</body>
+</html>

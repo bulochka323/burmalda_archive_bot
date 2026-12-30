@@ -14,10 +14,19 @@ from api.routes import router as api_router
 from handlers import business, commands
 
 
+async def cleanup():
+    while True:
+        try:
+            await db.purge()
+        except Exception:
+            logging.exception("Очистка не вдалася")
+        await asyncio.sleep(600)
+
+
 async def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    if not config.BOT_TOKEN or not config.OWNER_ID:
-        raise SystemExit("Заповніть BOT_TOKEN та OWNER_ID у .env")
+    if not config.BOT_TOKEN or not config.ADMIN_IDS:
+        raise SystemExit("Заповніть BOT_TOKEN та ADMIN_IDS у .env")
     await db.init()
     bot = Bot(config.BOT_TOKEN)
     dp = Dispatcher()
@@ -29,11 +38,13 @@ async def main():
     app.mount("/", StaticFiles(directory=Path(__file__).parent / "webapp", html=True))
     server = uvicorn.Server(uvicorn.Config(app, host=config.HOST, port=config.PORT))
 
+    cleaner = asyncio.create_task(cleanup())
     polling = asyncio.create_task(dp.start_polling(bot, handle_signals=False, close_bot_session=False))
     polling.add_done_callback(lambda _: setattr(server, "should_exit", True))
     try:
         await server.serve()
     finally:
+        cleaner.cancel()
         with contextlib.suppress(RuntimeError):
             await dp.stop_polling()
         try:
