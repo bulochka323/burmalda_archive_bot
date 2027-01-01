@@ -39,7 +39,23 @@ async def main():
     server = uvicorn.Server(uvicorn.Config(app, host=config.HOST, port=config.PORT))
 
     cleaner = asyncio.create_task(cleanup())
-    polling = asyncio.create_task(dp.start_polling(bot, handle_signals=False, close_bot_session=False))
+    
+    # === ВАЖЛИВО: додано allowed_updates ===
+    polling = asyncio.create_task(dp.start_polling(
+        bot,
+        handle_signals=False,
+        close_bot_session=False,
+        allowed_updates=[
+            "message",
+            "edited_message",
+            "callback_query",
+            "business_connection",
+            "business_message",
+            "edited_business_message",
+            "deleted_business_messages",
+        ]
+    ))
+    
     polling.add_done_callback(lambda _: setattr(server, "should_exit", True))
     try:
         await server.serve()
